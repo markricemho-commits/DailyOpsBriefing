@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Morning Brief — LCARS</title>
+<style>
+  :root{
+    --black:#000000;
+    --orange:#FF9C00;
+    --orange-hover:#CC7A00;
+    --periwinkle:#9999FF;
+    --salmon:#CC6666;
+    --tan:#FFCC99;
+    --purple:#CC99CC;
+    --blue:#99CCFF;
+    --text-light:#E9E9F2;
+    --text-dim:#9A9AA6;
+    --stardate-text:#5A3A00;
+    --green:#33CC66;
+    --red:#FF4444;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:var(--black);}
+  body{
+    font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    color:var(--text-light);
+  }
+  .display{
+    font-family:"Arial Narrow",Arial,Helvetica,sans-serif;
+    font-weight:700;
+    text-transform:uppercase;
+    letter-spacing:1.5px;
+  }
+  .lcars-wrap{
+    display:flex;
+    min-height:100vh;
+    background:var(--black);
+  }
+  /* RAIL */
+  .rail{
+    width:130px;
+    flex:0 0 130px;
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+    padding:0 0 20px 0;
+  }
+  .rail-cap{
+    background:var(--orange);
+    height:60px;
+  }
+  .rail-cap.top{border-radius:40px 0 0 0;}
+  .rail-cap.bottom{border-radius:0 0 0 40px;margin-top:auto;}
+  .rail-block{
+    height:70px;
+    display:flex;
+    align-items:center;
+    justify-content:flex-end;
+    padding-right:14px;
+    font-size:13px;
+  }
+  .rail-block span{
+    color:var(--black);
+    font-weight:700;
+  }
+  .rail-block.ops{background:var(--orange);}
+  .rail-block.sked{background:var(--periwinkle);}
+  .rail-block.alert{background:var(--salmon);}
+  .rail-block.cargo{background:var(--tan);}
+  .rail-block.log{background:var(--purple);}
+  .rail-filler{background:#1a1a1a;flex:1;min-height:20px;}
+
+  /* MAIN */
+  .main{flex:1;min-width:0;display:flex;flex-direction:column;}
+  .topbar{
+    background:var(--orange);
+    border-radius:0 40px 0 0;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:14px 28px;
+    gap:20px;
+    flex-wrap:wrap;
+  }
+  .topbar-left{display:flex;flex-direction:column;gap:2px;}
+  .topbar-title{
+    color:var(--black);
+    font-size:30px;
+    letter-spacing:2px;
+  }
+  .topbar-stardate{
+    color:var(--stardate-text);
+    font-size:12px;
+    font-weight:700;
+    letter-spacing:1px;
+    text-transform:uppercase;
+  }
+  .status-lights{
+    display:flex;
+    gap:20px;
+    margin-left:auto;
+  }
+  .light-item{display:flex;align-items:center;gap:8px;}
+  .light{width:11px;height:11px;border-radius:50%;display:inline-block;}
+  .light.green{background:#33CC66;box-shadow:0 0 6px #33CC66;}
+  .light.red{background:#FF4444;box-shadow:0 0 6px #FF4444;}
+  .light.amber{background:#FFB300;box-shadow:0 0 6px #FFB300;}
+  .light.off{background:#332200;}
+  .light-label{
+    color:var(--stardate-text);
+    font-size:11px;
+    letter-spacing:1px;
+    text-transform:uppercase;
+    font-weight:700;
+  }
+
+  .content{
+    padding:26px 30px 50px 30px;
+    max-width:960px;
+    display:flex;
+    flex-direction:column;
+    gap:26px;
+  }
+  .daydate{
+    font-size:14px;
+    letter-spacing:2px;
+    color:var(--text-dim);
+  }
+  .weatherline{
+    font-weight:700;
+    font-size:17px;
+    color:var(--text-light);
+    line-height:1.5;
+  }
+
+  /* PANELS */
+  .panel{display:flex;flex-direction:column;}
+  .panel-header{
+    display:inline-block;
+    padding:6px 24px;
+    border-radius:16px;
+    font-size:14px;
+    letter-spacing:1.5px;
+    color:var(--black);
+    align-self:flex-start;
+    margin-bottom:0;
+  }
+  .panel-box{
+    border:2px solid;
+    border-top-left-radius:0;
+    background:var(--black);
+    padding:20px 22px;
+    margin-top:-2px;
+  }
+
+  /* SCHEDULE TIMELINE */
+  .timeline-wrap{margin-bottom:18px;}
+  .timeline-hours{
+    display:flex;
+    justify-content:space-between;
+    font-size:11px;
+    color:var(--text-dim);
+    letter-spacing:1px;
+    margin-bottom:6px;
+    padding:0 2px;
+  }
+  .timeline-bar{
+    position:relative;
+    height:14px;
+    background:#141414;
+    border-radius:7px;
+    overflow:hidden;
+  }
+  .tick{
+    position:absolute;
+    top:0;
+    bottom:0;
+    background:var(--periwinkle);
+    border-radius:3px;
+  }
+  .legend{
+    list-style:none;
+    margin:14px 0 0 0;
+    padding:0;
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+  }
+  .legend li{
+    font-size:14px;
+    font-weight:600;
+    line-height:1.5;
+    color:var(--text-light);
+  }
+  .legend b{color:var(--periwinkle);font-weight:700;}
+
+  /* ITEM LISTS */
+  .item-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:18px;}
+  .item{display:flex;gap:14px;}
+  .item-tag{
+    font-family:"Arial Narrow",Arial,sans-serif;
+    font-weight:700;
+    font-size:15px;
+    letter-spacing:1px;
+    min-width:34px;
+  }
+  .item-body{flex:1;}
+  .item-title{
+    font-weight:700;
+    font-size:15px;
+    margin-bottom:4px;
+  }
+  .item-title a{color:inherit;text-decoration:underline;text-decoration-color:var(--text-dim);}
+  .item-sentence{
+    font-size:14px;
+    font-weight:600;
+    line-height:1.55;
+    color:var(--text-light);
+  }
+  .item-sentence u{text-decoration-color:var(--text-dim);}
+  .btn{
+    display:inline-block;
+    margin-top:10px;
+    background:#C6613F;
+    color:#FCFCFB;
+    font-family:-apple-system,"Segoe UI",sans-serif;
+    font-weight:700;
+    font-size:12px;
+    letter-spacing:0.5px;
+    text-transform:uppercase;
+    text-decoration:none;
+    padding:9px 16px;
+    border-radius:8px;
+    border:1px solid #C6613F;
+  }
+  .btn:hover{background:#AE5133;border-color:#AE5133;}
+
+  .needs .item-tag{color:var(--salmon);}
+  .resolved .item-tag{color:var(--blue);}
+  .cargo .item-tag{color:var(--tan);}
+
+  .status-line{
+    font-size:13.5px;
+    font-weight:600;
+    color:var(--text-dim);
+    line-height:1.6;
+    margin-bottom:16px;
+    padding-bottom:14px;
+    border-bottom:1px solid #2a2a2a;
+  }
+  .award-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px;}
+  .award-list li{font-size:14px;font-weight:600;line-height:1.5;color:var(--text-light);}
+  .award-list b{color:var(--purple);font-weight:700;}
+
+  .prose p{font-size:14px;font-weight:600;line-height:1.6;color:var(--text-light);margin:0 0 10px 0;}
+  .prose p:last-child{margin-bottom:0;}
+
+  .aw-tag{display:inline-block;min-width:92px;text-align:center;font-family:"Arial Narrow",Arial,sans-serif;font-weight:700;font-size:11px;letter-spacing:1px;padding:3px 8px;border-radius:10px;color:#000;margin-right:10px;}
+  .aw-ontime{background:var(--blue);} .aw-unconf{background:var(--tan);} .aw-pending{background:var(--periwinkle);} .aw-late{background:var(--salmon);} .aw-overdue{background:var(--red);color:#fff;} .aw-untracked,.aw-window{background:#555;color:#eee;}
+  .aw-sub{display:block;margin-top:4px;font-size:13px;font-weight:600;color:var(--text-dim);line-height:1.5;}
+
+  @media (max-width:680px){
+    .rail{display:none;}
+    .topbar{border-radius:0 24px 0 0;padding:14px 18px;}
+    .topbar-title{font-size:22px;}
+    .content{padding:20px 16px 40px 16px;}
+    .status-lights{gap:12px;}
+  }
+</style>
+</head>
+<body data-brief-date="2027-01-01">
+<div class="lcars-wrap">
+  <div class="rail">
+    <div class="rail-cap top"></div>
+    <div class="rail-block ops"><span class="display">OPS</span></div>
+    <div class="rail-block sked"><span class="display">SKED</span></div>
+    <div class="rail-block alert"><span class="display">ALERT</span></div>
+    <div class="rail-block cargo"><span class="display">CARGO</span></div>
+    <div class="rail-block log"><span class="display">LOG</span></div>
+    <div class="rail-filler"></div>
+    <div class="rail-cap bottom"></div>
+  </div>
+  <div class="main">
+    <div class="topbar">
+      <div class="topbar-left">
+        <div class="topbar-title display">Morning Brief</div>
+        <div class="topbar-stardate">Stardate 63136.2 &middot; Alert &mdash; New Year&rsquo;s Day: G-Reed Avalon Ridge Sec 2 Locates Due 7:56 AM, None Filed &middot; 9 of 12 DM3.8 Holiday-Weekend Expirations Have No Replacement (First Expires 11:45 AM Today) &middot; LV Sherbrooke Overdue (~544h) &middot; G-Reed FW2.16 Overdue (~662h)</div>
+      </div>
+      <div class="status-lights">
+        <div class="light-item"><span class="light green"></span><span class="light-label display">Washington</span></div>
+        <div class="light-item"><span class="light green"></span><span class="light-label display">Texas</span></div>
+        <div class="light-item"><span class="light" id="freshness-light"></span><span class="light-label display" id="freshness-label">Checking&hellip;</span></div>
+      </div>
+    </div>
+        <div class="content">
+      <div class="daydate display">Friday &middot; January 1, 2027</div>
+      <div class="weatherline">Alvin today: <b>Dense Fog Advisory until 9 AM CT</b> (7 AM PT), then partly sunny and warm, high near 75&deg;F. South wind 5&ndash;15 mph, gusts to 25. A slight chance of showers from noon to 3 PM CT (20% NWS, up to about 43% per wttr.in), and <b>no thunder</b>. <b>Tonight:</b> mostly clear, low around 63&deg;F. <b>Saturday:</b> sunny, high near 75&deg;F, southeast wind gusting to 25 mph. No other active alerts.</div>
+      <div class="panel">
+        <div class="panel-header display" style="background:var(--periwinkle);">Schedule</div>
+        <div class="panel-box" style="border-color:var(--periwinkle);">
+          <div class="timeline-wrap">
+            <div class="timeline-hours"><span>6AM</span><span>9AM</span><span>12PM</span><span>3PM</span><span>6PM</span><span>9PM</span></div>
+            <div class="timeline-bar">
+              <div class="tick" style="left:6.67%;width:3.33%;"></div>
+              <div class="tick" style="left:16.67%;width:3.33%;"></div>
+              <div class="tick" style="left:50%;width:1.67%;"></div>
+            </div>
+          </div>
+          <ul class="legend">
+            <li><b>7:00 &ndash; 7:30 AM</b> &mdash; HTX Daily CM Meeting (Brandon). It still shows on the calendar on the holiday. The Avalon Ridge Sec 2 locate deadline is 7:56 AM, and Monday&rsquo;s sheet again has the wrong ticket on 3118 Red Maple Dr.</li>
+            <li><b>8:30 &ndash; 9:00 AM</b> &mdash; Washington Daily Morning Meeting (Brandon). Topic: DM3.8 renewals. 9 holiday-weekend tickets still have no replacement, and Monday&rsquo;s Rigor line uses a ticket that expires Sunday.</li>
+            <li><b>1:30 &ndash; 1:45 PM</b> &mdash; MWF Leadership Stand Up (Christopher). Top priority, what to know, what&rsquo;s working.</li>
+          </ul>
+          <div class="status-line" style="border-bottom:none;padding-bottom:0;margin:14px 0 0 0;">All times are PT. Calendar events are stored in Central time and converted to PT here. Friday 1/1 is a paid holiday, but all three recurring meetings still show as accepted. <b>Monday 1/4 street sheets</b> arrived Thursday at 2:28 PM. HTX has 2 lines (G&amp;J restoration at 3118 Red Maple Dr, Friendswood; LV fiber pull at 6125 River Ash Ln, Richmond). Washington has 2 lines (JLP at 27604 Marine View Dr; Rigor at 28116 8th Ave S, both in Des Moines). The locate-flag check flagged all 4. No trips in the next 14 days.</div>
+        </div>
+      </div>
+      <div class="panel needs">
+        <div class="panel-header display" style="background:var(--salmon);">Needs Attention</div>
+        <div class="panel-box" style="border-color:var(--salmon);">
+          <ul class="item-list">
+            <li class="item">
+              <div class="item-tag">01</div>
+              <div class="item-body">
+                <div class="item-title">G-Reed Avalon Ridge Sec 2 (Greenfield) &mdash; Locates Due Today at 7:56 AM PT, None Filed Yet</div>
+                <div class="item-sentence">Scott awarded it Thu 12/31 at 7:56 AM PT: &ldquo;New section awarded. Please call in locates today as discussed.&rdquo; It covers a 6,742 ft fiber pull and ped set, and Daniel is scheduling the pre-con. <u>TX811 shows no G-Reed ticket filed after 12/16</u> (data as of 2:49 AM today), and G-Reed hasn&rsquo;t replied on the thread. About 3 hours are left, on a holiday. The checker has no city for &ldquo;Avalon Ridge,&rdquo; so any G-Reed Texas ticket will count until the area is confirmed.</div>
+              </div>
+            </li>
+            <li class="item">
+              <div class="item-tag">02</div>
+              <div class="item-body">
+                <div class="item-title">DM3.8 &mdash; 9 of the 12 Tickets Expiring Fri 1/1 &ndash; Sun 1/3 Still Have No Replacement at the Same Address</div>
+                <div class="item-sentence">Rigor filed <b>9 replacement tickets</b> Thursday between 11:51 AM and 12:11 PM (26579141&ndash;26579176, valid to 2/14). Most of them replace tickets expiring <u>1/8</u>. Only three match a holiday-weekend address: 28020 10th Ave S, 28109 9th Pl S and 28108 8th Ave S. Still uncovered by address: <b>26531448</b> (27061 7th Pl S, <u>expires today 11:45 AM</u>); on Sat 1/2, 26534266 (27626 10th Ave S), 26534331 (27917 10th Ave S), 26534330 (926 S 278th Pl), <b>26534342</b> (S 281st St, the 810 S 281st St drill) and 26534341 (710 S 280th St); on Sun 1/3, 26535655 and 26535730 (920 S 280th St) and 26534362 (27731 10th Ave S). <b>Monday&rsquo;s sheet</b> puts Rigor at 28116 8th Ave S on <b>26535655</b>, which is the wrong location and expires Sunday. Replacement 26576206 covers that address, but Lake Haven hasn&rsquo;t responded on it. Matching is by ticket address only, so confirm the extents.</div>
+              </div>
+            </li>
+            <li class="item">
+              <div class="item-tag">03</div>
+              <div class="item-body">
+                <div class="item-title">DM3.8 &mdash; CenturyLink Still Hasn&rsquo;t Responded on 7 Tickets, Including JLP&rsquo;s Monday Line</div>
+                <div class="item-sentence"><u>CenturyLink (QLNWA16) is still &ldquo;Not yet responded&rdquo;</u> on 26541384, 26541443, 26541492, 26541493, 26541539, 26541540 and 26541576. The City of Des Moines hasn&rsquo;t responded on 26541538. Monday&rsquo;s sheet has <b>JLP at 27604 Marine View Dr on 26541492</b>. The new replacements for 1124 S 276th Pl (26579141, 26579148) have no district responses yet. Hold boring on those tickets until CenturyLink responds.</div>
+              </div>
+            </li>
+            <li class="item">
+              <div class="item-tag">04</div>
+              <div class="item-body">
+                <div class="item-title">G&amp;J &mdash; 3118 Red Maple Dr Is Still Listed Under the Wrong Ticket on Monday&rsquo;s Sheet</div>
+                <div class="item-sentence">The 1/4 sheet again lists <b>2683791554</b> (Indian Summer Trl x Autumn Leaf Dr). CenterPoint now shows Located on the address-matched tickets <b>2684482023</b> and <b>2684482132</b> (see Resolved), so the restoration can move to the right ticket. Only the sheet correction is left.</div>
+              </div>
+            </li>
+            <li class="item">
+              <div class="item-tag">05</div>
+              <div class="item-body">
+                <div class="item-title">LV &mdash; River Ash Fiber Pull Still Has No Ticket; PG6.1 Ped Placement Going Ahead</div>
+                <div class="item-sentence">Monday&rsquo;s sheet lists the LV <b>fiber pull at 6125 River Ash Ln</b>, Richmond, with no ticket number. It&rsquo;s non-excavation, so the check marks it &ldquo;verify.&rdquo; On Thursday, Brandon told LV to go ahead with ped and HH placement at Amandera Foster Farms (PG6.1) at the current stub-up locations, and Daniel reported LV placing peds. <u>LV&rsquo;s newest Texas ticket is still 2685508238</u> (FM-723 x FM-359, Mon 12/21). No email confirms which ticket covers the PG6.1 digging.</div>
+              </div>
+            </li>
+            <li class="item">
+              <div class="item-tag">06</div>
+              <div class="item-body">
+                <div class="item-title">LV Sherbrooke Sec 01 (Greenfield) &mdash; Locates OVERDUE (About 544 Hours Past the Deadline)</div>
+                <div class="item-sentence">The deadline was <b>Wed 12/9 at 12:39 PM PT</b>. <u>LV still has no Magnolia tickets on TX811</u>, and nothing has come by email.</div>
+              </div>
+            </li>
+            <li class="item">
+              <div class="item-tag">07</div>
+              <div class="item-body">
+                <div class="item-title">G-Reed FW2.16 Conduit Relocation &mdash; Locates OVERDUE (About 662 Hours Past the Deadline)</div>
+                <div class="item-sentence">The deadline was <b>Fri 12/4 at 2:56 PM PT</b>. There are still <u>no G-Reed Friendswood tickets</u>, and nothing has come by email since 12/5. No email followed Thursday&rsquo;s G-Reed Weekly.</div>
+              </div>
+            </li>
+            <li class="item">
+              <div class="item-tag">08</div>
+              <div class="item-body">
+                <div class="item-title">G-Reed &mdash; No New Texas Ticket Since 12/16; Bellamina ArcGIS Review and 32534 Hoover Ln ESV Still Open</div>
+                <div class="item-sentence">G-Reed&rsquo;s newest TX811 ticket is still <b>2685068884</b> (Wed 12/16). No reply on Wednesday&rsquo;s Bellamina ArcGIS review request. No email has corrected the <b>32534 Hoover Ln</b> ESV line, which used 2685013454, a number that isn&rsquo;t on TX811.</div>
+              </div>
+            </li>
+            <li class="item">
+              <div class="item-tag">09</div>
+              <div class="item-body">
+                <div class="item-title">Locate Accuracy Notices to Lake Haven and USIC Are Waiting in Your Drafts</div>
+                <div class="item-sentence">Two drafts were created at 3:27 AM today and haven&rsquo;t been sent. The <b>Lake Haven</b> draft covers the 12/3 Rigor service strike at 27905 10th Ave S (ticket 26541574, plus the late response on 26534331). The <b>USIC</b> draft covers the 12/7 G-Reed AT&amp;T 288-ct fiber cut on Wilde Creek Dr (ticket 2682447482, DigUp 2684245554). Both ask for a written response within 10 business days. Review and send when ready.</div>
+              </div>
+            </li>
+            <li class="item">
+              <div class="item-tag">10</div>
+              <div class="item-body">
+                <div class="item-title">Unmarked Comcast Hit at 3105 Autumn Leaf Dr, Friendswood (G&amp;J, FW2.11) &mdash; Report Still Outstanding</div>
+                <div class="item-sentence">No new email. The strike report, mis-locate photos and service-restored confirmation are still outstanding. Ticket 2683791554 now shows every member Located.</div>
+              </div>
+            </li>
+            <li class="item">
+              <div class="item-tag">11</div>
+              <div class="item-body">
+                <div class="item-title">SDC &mdash; Still No New Texas Tickets Since 12/16</div>
+                <div class="item-sentence">SDC&rsquo;s newest TX811 ticket is still <b>2685171058</b> (Wed 12/16 9:38 PM PT). The WL3.14 Phase 2 walkout date is still open.</div>
+              </div>
+            </li>
+            <li class="item">
+              <div class="item-tag">12</div>
+              <div class="item-body">
+                <div class="item-title">Strike Reviews Still Open (No New Email)</div>
+                <div class="item-sentence"><b>G-Reed gas hit on WL3.19, span 030</b> (12/11, N Bacopa Dr at Blue Bungalow Dr): still needs the covering ticket, whether marks were visible, and who is responsible. <b>G-Reed WL3.20 AT&amp;T fiber</b> (12/7): the USIC notice is drafted (item 09). The talk with G-Reed about same-day damage checks is still open. <b>JLP 8&Prime; Lake Haven main on DM3.8</b> (12/7, 27318 10th Pl S, ticket 26541540): still needs your strike review and a cost decision. <b>Rigor water strike on DM3.8</b> (12/3): the Lake Haven notice is drafted (item 09).</div>
+              </div>
+            </li>
+            <li class="item">
+              <div class="item-tag">13</div>
+              <div class="item-body">
+                <div class="item-title">Nery&rsquo;s WL3.16 &mdash; 288ct Pickup and Meet-Point Bore Unconfirmed</div>
+                <div class="item-sentence">No new email. The 288-count pickup, the missile bore into the HH at the WL3.02 meet point, the pull, and the 4,241 ft of unreported spans are still open. Nery&rsquo;s newest TX811 ticket is still from Tue 12/15.</div>
+              </div>
+            </li>
+            <li class="item">
+              <div class="item-tag">14</div>
+              <div class="item-body">
+                <div class="item-title">Issaquah Permit Question, WL3.11 Tail Fiber, and Partner Close-Outs</div>
+                <div class="item-sentence">No reply found to Christopher&rsquo;s question about open Issaquah permits that list MHO. No email confirms the G&amp;J WL3.11 tail-fiber fix or the FW2.15, FW2.9 and WL3.11 handovers. G-Reed WL3.17 drops: still unconfirmed. Nery&rsquo;s WL3.13 restoration photos: still not proper. SDC WL3.14 Phase 2 walkout: no date yet.</div>
+              </div>
+            </li>
+            <li class="item">
+              <div class="item-tag">15</div>
+              <div class="item-body">
+                <div class="item-title">Carried Forward &mdash; No New Email</div>
+                <div class="item-sentence">G-Reed work truck hit a parked car on Arbor Camp Cir, Spring (written report and owner contact still needed). Friendswood Castlewood Ave street damage (Ezee / City; waiting on Loyd). WSB&rsquo;s WL3.20 hand-dig shutdown over the gas main (LV). E Cove View (WL3.18): 106 E Cove View, the 118 driveway repair and the second unlocated gas line. Hannah&rsquo;s unreported G&amp;J WL3.11 spans. SDC&rsquo;s temporary route at the pipeline crossing. G-Reed&rsquo;s Blackhawk Blvd pipeline response (2681738896). The $500 QC fee for SDC&rsquo;s second failed WL3.2 visit. The DM3.8 FastField report for the 11/17 water strike. FiberNet&rsquo;s 22 Herons Flight Pl strike report. The FW2.11 close-out. CenturyLink on 4604 Kent Ct. The CenterPoint Rockwell Blvd streetlights (CJ, WL3.3). The KT4.10 Span 046 offsets. The WL3.9 gas-main strike statement. G&amp;J 26714 Stanford Ct, Kent (PSE Access Denied on 26521698).</div>
+              </div>
+            </li>
+          </ul>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-header display" style="background:var(--tan);">Award &rarr; 811 &middot; 24h</div>
+        <div class="panel-box" style="border-color:var(--tan);">
+          <ul class="item-list">
+            <li class="item">
+              <div class="item-body">
+                <div class="item-title"><span class="aw-tag aw-pending">PENDING</span>Avalon Ridge Sec 2 (Greenfield) &middot; G-Reed (TX)</div>
+                <span class="aw-sub">Awarded Thu 12/31 7:56 AM PT (Scott) &rarr; deadline Fri 1/1 7:56 AM PT, about 3.5 hours left at check time. No G-Reed tickets yet. The area isn&rsquo;t mapped to a city, so any G-Reed TX ticket would match.</span>
+              </div>
+            </li>
+            <li class="item">
+              <div class="item-body">
+                <div class="item-title"><span class="aw-tag aw-overdue">OVERDUE</span>Sherbrooke Sec 01 (Greenfield) &middot; LV (TX)</div>
+                <span class="aw-sub">Awarded Tue 12/8 12:39 PM PT (Scott) &rarr; deadline Wed 12/9 12:39 PM PT, about 544 hours overdue. No LV tickets in Magnolia.</span>
+              </div>
+            </li>
+            <li class="item">
+              <div class="item-body">
+                <div class="item-title"><span class="aw-tag aw-overdue">OVERDUE</span>FW2.16 Conduit Relocation &middot; G-Reed (TX)</div>
+                <span class="aw-sub">Locate request Thu 12/3 2:56 PM PT &rarr; deadline Fri 12/4 2:56 PM PT, about 662 hours overdue. No G-Reed Friendswood tickets on TX811 and none by email.</span>
+              </div>
+            </li>
+          </ul>
+          <div class="status-line" style="border-bottom:none;padding-bottom:0;margin:14px 0 0 0;">One new award since the last brief: G-Reed Avalon Ridge Sec 2 (12/31). Thursday&rsquo;s LV Amandera Foster Farms email is Brandon&rsquo;s go-ahead on the closed 12/16 award, not a new award. Three entries are open, and none closed this run. Rule: the awarded partner must file tickets within 24h of the award email. Matching uses the WA phase sheet plus city, and TX partner plus city.</div>
+        </div>
+      </div>
+      <div class="panel resolved">
+        <div class="panel-header display" style="background:var(--blue);">Resolved</div>
+        <div class="panel-box" style="border-color:var(--blue);">
+          <ul class="item-list">
+            <li class="item">
+              <div class="item-tag">01</div>
+              <div class="item-body">
+                <div class="item-title">Argus 3.0 Nightly Refresh OK</div>
+                <div class="item-sentence">Both dashboards rebuilt at 2:46&ndash;2:49 AM today: WA 34 tickets, TX 402. No problems reported.</div>
+              </div>
+            </li>
+            <li class="item">
+              <div class="item-tag">02</div>
+              <div class="item-body">
+                <div class="item-title">CenterPoint Now Located on Red Maple and the FM-528 Drill</div>
+                <div class="item-sentence">CenterPoint, which had been &ldquo;Locate Delayed,&rdquo; now shows Located on <b>2684482023</b> and <b>2684482132</b> (Red Maple Dr) and on <b>2685509818</b> (W Bay Area Blvd x FM 528), so every member is now Located or Clear. The G&amp;J 3201 FM-528 drill hold can be lifted.</div>
+              </div>
+            </li>
+            <li class="item">
+              <div class="item-tag">03</div>
+              <div class="item-body">
+                <div class="item-title">Rigor &mdash; 9 DM3.8 Replacement Tickets Filed</div>
+                <div class="item-sentence">26579141, 148, 156, 160, 163, 165, 170, 172 and 176 were filed Thursday and are valid to 2/14. Districts haven&rsquo;t responded yet. Item 02 above lists what&rsquo;s still uncovered.</div>
+              </div>
+            </li>
+            <li class="item">
+              <div class="item-tag">04</div>
+              <div class="item-body">
+                <div class="item-title">SDC WL3.18 Approved for Invoicing</div>
+                <div class="item-sentence">Jose Moran (SDC) confirmed Thursday afternoon that Jamarcus approved WL3.18 for invoicing after their walk. Jamarcus also reported the WL3.19 walk-through correction complete, and the splice-point HH changes to a 30x48.</div>
+              </div>
+            </li>
+            <li class="item">
+              <div class="item-tag">05</div>
+              <div class="item-body">
+                <div class="item-title">Amazon &mdash; Return in Transit</div>
+                <div class="item-sentence">No change since Monday&rsquo;s drop-off. The refund comes after processing. No new shipping or Kickstarter updates.</div>
+              </div>
+            </li>
+          </ul>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-header display" style="background:var(--purple);">Log</div>
+        <div class="panel-box" style="border-color:var(--purple);">
+          <div class="status-line" style="border-bottom:none;padding-bottom:0;margin-bottom:0;">
+            Built Friday at about 4:50 AM PT (cloud run, with working files from the Argus-3.0 repository). <b>Dashboards:</b> cache-busted fetches read <a href="https://markricemho-commits.github.io/wa811-dashboard/">WA811</a> &ldquo;As of January 1, 2027 2:46 AM&rdquo; and <a href="https://markricemho-commits.github.io/tx811-dashboard/">TX811</a> &ldquo;As of January 01, 2027 02:49 AM.&rdquo; Both are from today, so both lights are green. <b>Argus 3.0:</b> argus_status.json (same on both sites, edge last-modified 2:50 AM PT, age 0) shows run_at 2027-01-01 2:49 AM PT and overall OK. WA reads &ldquo;34 tickets pulled, dashboard built and checked by Argus 3.0&rdquo;; TX reads &ldquo;402 tickets pulled.&rdquo; No problems (<a href="https://github.com/markricemho-commits/Argus-3.0/actions/runs/53126987691">run 53126987691</a>). <b>Award checker:</b> ran on fresh downloads of both live pages (WA 34 tickets, TX parsed 400). The Avalon Ridge Sec 2 entry was added by Thursday&rsquo;s risk run and has no city mapping. No script change. <b>Ticket status</b> comes from the TX811 and WA811 page data. TX created times are Central and are shown here in PT. Newest Texas ticket by partner: G&amp;J 12/30, LV 12/21, G-Reed 12/16, SDC 12/16, Nery&rsquo;s 12/15. WA811 expirations in Des Moines and Kent: 1 on 1/1, 5 on 1/2, 6 on 1/3, 11 on 1/8, 1 on 1/15, 1 on 2/12, 9 on 2/14. <b>Street sheets:</b> the 1/4 HTX and WA sheets arrived Thu 2:28 PM. The locate-flag check (Thu 5:04 PM) flagged all 4 lines: 3 red, 1 yellow. <b>Email:</b> quiet for the holiday. New items: the Avalon Ridge award, Brandon&rsquo;s PG6.1 go-ahead to LV, SDC&rsquo;s WL3.18 and WL3.19 updates, and two drafted locate-accuracy notices. <b>Personal:</b> no new deliveries or Kickstarter updates. <b>Circleback:</b> no transcripts this run, because the Circleback connector needs to be reconnected. <b>Weather</b> is for Alvin, TX 77511, from the NWS point forecast and alerts API (updated 6:20 AM CT; Dense Fog Advisory until 9 AM CT). It was cross-checked with wttr.in (62&ndash;74&deg;F today, light showers possible around midday, no thunder; Saturday 64&ndash;72&deg;F). AccuWeather was not tried. <b>Travel:</b> Gmail and Outlook show no trips in the next 14 days.
+          </div>
+        </div>
+      </div>
+</div>
+  </div>
+</div>
+<script>
+(function(){
+  try{
+    var briefDate = document.body.getAttribute('data-brief-date'); // 'YYYY-MM-DD'
+    var pacificFmt = new Intl.DateTimeFormat('en-CA', {timeZone:'America/Los_Angeles', year:'numeric', month:'2-digit', day:'2-digit'});
+    var todayPacific = pacificFmt.format(new Date()); // 'YYYY-MM-DD'
+    var light = document.getElementById('freshness-light');
+    var label = document.getElementById('freshness-label');
+    var msPerDay = 86400000;
+    var briefMs = new Date(briefDate + 'T00:00:00').getTime();
+    var todayMs = new Date(todayPacific + 'T00:00:00').getTime();
+    var diffDays = Math.round((todayMs - briefMs) / msPerDay);
+
+    if(diffDays === 0){
+      light.classList.add('green');
+      label.textContent = 'Current — Today';
+    } else if(diffDays === 1){
+      light.classList.add('amber');
+      label.textContent = 'Stale — 1 Day Old';
+    } else if(diffDays > 1){
+      light.classList.add('red');
+      label.textContent = 'Stale — ' + diffDays + ' Days Old';
+    } else {
+      // brief date is in the future relative to viewer (clock skew / pre-generated) — treat as current
+      light.classList.add('green');
+      label.textContent = 'Current — Today';
+    }
+  }catch(e){
+    var light = document.getElementById('freshness-light');
+    var label = document.getElementById('freshness-label');
+    if(light) light.classList.add('off');
+    if(label) label.textContent = 'Date Unknown';
+  }
+})();
+</script>
+</body>
+</html>
